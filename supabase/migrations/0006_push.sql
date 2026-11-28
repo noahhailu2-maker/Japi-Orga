@@ -1,5 +1,5 @@
 -- Japi Orga · Push-Benachrichtigungen (Chat + Erinnerungen)
--- Ablauf: Neue Chat-Nachricht → Trigger ruft die Edge Function "push" auf.
+-- Ablauf: Neue Chat-Nachricht → Trigger ruft die Edge Function "bright-endpoint" (im Dashboard angelegt) auf.
 --         Alle 15 Minuten ruft pg_cron dieselbe Funktion auf, die prüft, ob eine Erinnerung fällig ist.
 -- Die Edge Function vertraut nur der Datenbank (liest Nachricht/Einträge selbst), nie dem Aufruf.
 
@@ -64,7 +64,7 @@ language plpgsql volatile security definer set search_path = ''
 as $$
 begin
   perform net.http_post(
-    url     := 'https://eecoritjpkeuulhdwrjs.supabase.co/functions/v1/push',
+    url     := 'https://eecoritjpkeuulhdwrjs.supabase.co/functions/v1/bright-endpoint',
     body    := p_body,
     headers := '{"Content-Type": "application/json"}'::jsonb,
     timeout_milliseconds := 8000
