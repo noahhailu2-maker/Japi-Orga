@@ -14,6 +14,7 @@ import { vibrate } from '../lib/platform'
 import { ago, clock, dueLabel, isoWeekday, startOfDay } from '../lib/time'
 import { InviteSheet } from './InviteSheet'
 import { BottomNav } from '../components/BottomNav'
+import { PushCard } from '../components/Push'
 import { activeEvents, isUrgent } from './japi/Events'
 import { foodLeft } from './japi/Food'
 import { ProfileSheet } from './ProfileSheet'
@@ -170,6 +171,8 @@ export function Home() {
             </div>
           )}
         </section>
+
+        <PushCard />
 
         <ChatCard messages={messages} unread={unread} onOpen={() => nav('/chat')} />
 

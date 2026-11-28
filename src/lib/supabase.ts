@@ -26,6 +26,8 @@ export type Member = { id: string; family_id: string; user_id: string; display_n
 
 export function friendlyError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
+  if (msg.includes('push_denied')) return 'Mitteilungen sind blockiert. Erlaube sie in den Handy-Einstellungen für Japi.'
+  if (msg.includes('push_dismissed')) return 'Du hast die Frage weggeklickt. Tippe nochmal und wähle „Erlauben“.'
   if (msg.includes('invalid_code')) return 'Diesen Code gibt es nicht. Bitte nochmal genau prüfen.'
   if (msg.includes('member_not_found')) return 'Diese Person gibt es in der Familie nicht mehr.'
   if (msg.includes('already_member')) return 'Dieses Handy ist schon in einer Familie.'

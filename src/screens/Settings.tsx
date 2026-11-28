@@ -6,6 +6,7 @@ import { useSession } from '../lib/session'
 import { friendlyError, type Member, type Task } from '../lib/supabase'
 import { WEEKDAYS, weekdaysLabel } from '../lib/time'
 import { InviteSheet } from './InviteSheet'
+import { PushSettings } from '../components/Push'
 
 const TASK_EMOJIS = ['🍖', '🦮', '🎾', '💧', '🛁', '🪮', '💊', '🦴', '🧸', '🚗', '🩺', '✂️', '🐾', '🧹', '🌙', '☀️']
 
@@ -87,6 +88,12 @@ export function Settings() {
               <Stepper value={hours} onChange={setHours} step={0.5} min={0} max={12} format={(h) => (h === 0 ? 'Aus' : fmtHours(h))} />
             </div>
           </div>
+        </section>
+
+        {/* Mitteilungen */}
+        <section>
+          <SectionTitle>Mitteilungen</SectionTitle>
+          <PushSettings />
         </section>
 
         {/* Familie */}
