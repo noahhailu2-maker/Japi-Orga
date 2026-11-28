@@ -1,9 +1,9 @@
 import type { Log, Member, Task } from '../lib/supabase'
 import { clock } from '../lib/time'
 
-type Props = { task: Task; todayLogs: Log[]; members: Member[]; onTap: () => void; busy?: boolean }
+type Props = { task: Task; todayLogs: Log[]; members: Member[]; onTap: () => void; busy?: boolean; duty?: string }
 
-export function TaskCard({ task, todayLogs, members, onTap, busy }: Props) {
+export function TaskCard({ task, todayLogs, members, onTap, busy, duty }: Props) {
   const count = todayLogs.length
   const goal = task.times_per_day
   const done = goal > 0 && count >= goal
@@ -31,6 +31,7 @@ export function TaskCard({ task, todayLogs, members, onTap, busy }: Props) {
             ? <>{clock(last.done_at)} · {who ? `${who.emoji} ${who.display_name}` : 'jemand'}{last.choice ? ` · ${last.choice}` : ''}</>
             : goal === 0 ? 'Nach Bedarf' : 'Heute noch nicht'}
         </span>
+        {duty && !done && <span className="mt-1 block w-fit max-w-full truncate rounded-full bg-accent-soft px-2 py-0.5 text-[13px] font-semibold text-accent">Heute dran: {duty}</span>}
         {goal > 1 && (
           <span className="mt-2 flex gap-1.5" aria-hidden>
             {Array.from({ length: goal }).map((_, i) => (
