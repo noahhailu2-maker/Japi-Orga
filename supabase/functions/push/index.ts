@@ -1,4 +1,4 @@
-// Japi Orga · Edge Function "push"
+// Japi Orga · Edge Function "bright-endpoint" (im Dashboard angelegt)
 // Wird aufgerufen von: Trigger bei neuer Chat-Nachricht ({ message_id }) und pg_cron alle 15 Min. ({ cron: true }).
 // Liest alles selbst aus der Datenbank, der Aufruf selbst bestimmt keine Inhalte.
 // Benötigtes Secret: VAPID_PRIVATE_KEY (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY stellt Supabase automatisch bereit).
