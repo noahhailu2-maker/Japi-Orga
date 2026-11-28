@@ -11,8 +11,12 @@ import { useSession } from '../lib/session'
 import { useData } from '../lib/data'
 import { friendlyError, type Log, type Message, type Task } from '../lib/supabase'
 import { vibrate } from '../lib/platform'
-import { ago, clock, startOfDay } from '../lib/time'
+import { ago, clock, dueLabel, isoWeekday, startOfDay } from '../lib/time'
 import { InviteSheet } from './InviteSheet'
+import { BottomNav } from '../components/BottomNav'
+import { PushCard } from '../components/Push'
+import { activeEvents, isUrgent } from './japi/Events'
+import { foodLeft } from './japi/Food'
 import { ProfileSheet } from './ProfileSheet'
 
 function greeting() {
@@ -24,7 +28,7 @@ function greeting() {
 
 export function Home() {
   const { family, me, members } = useSession()
-  const { tasks, logs, loaded, logTask, removeLog, messages, unread } = useData()
+  const { tasks, logs, loaded, logTask, removeLog, messages, unread, events, duties } = useData()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
   const inviteOpen = params.get('einladen') === '1'
@@ -46,6 +50,16 @@ export function Home() {
 
   if (!family || !me) return null
   const dog = family.dog_name
+  const urgent = activeEvents(events).filter(isUrgent)
+  const food = foodLeft(family)
+  const today = isoWeekday()
+  const dutyFor = (taskId: string) => {
+    const names = duties
+      .filter((d) => d.task_id === taskId && d.weekdays.includes(today))
+      .map((d) => { const m = members.find((x) => x.id === d.member_id); return m ? `${m.emoji} ${m.display_name}${d.label ? ` (${d.label})` : ''}` : null })
+      .filter(Boolean)
+    return names.length ? names.join(', ') : undefined
+  }
 
   const doLog = async (task: Task, extra?: { choice: string | null; note: string | null }) => {
     setBusyTask(task.id)
@@ -108,6 +122,24 @@ export function Home() {
       </header>
 
       <main className="mt-6 flex flex-1 flex-col gap-6">
+        {(urgent.length > 0 || (food && food.days < 5)) && (
+          <div className="flex flex-col gap-2">
+            {urgent.slice(0, 3).map((e) => (
+              <Link key={e.id} to="/japi" className={`flex items-center gap-3 rounded-2xl px-4 py-3 ${new Date(e.due_at).getTime() < Date.now() ? 'bg-danger/10 text-danger' : 'bg-accent-soft'}`}>
+                <span className="text-2xl">{e.emoji}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{e.title}: {dueLabel(e.due_at)}</span>
+                <span aria-hidden>›</span>
+              </Link>
+            ))}
+            {food && food.days < 5 && (
+              <Link to="/japi" className="flex items-center gap-3 rounded-2xl bg-danger/10 px-4 py-3 text-danger">
+                <span className="text-2xl">🛍️</span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{food.days <= 0 ? 'Futter ist alle, bitte nachkaufen!' : `Futter reicht nur noch ${food.days} ${food.days === 1 ? 'Tag' : 'Tage'}`}</span>
+                <span aria-hidden>›</span>
+              </Link>
+            )}
+          </div>
+        )}
         <section>
           <div className="mb-3 flex items-end gap-3">
             <Japi size={52} mood={allDone ? 'happy' : 'idle'} className="shrink-0 ring-2 ring-card" />
@@ -127,6 +159,7 @@ export function Home() {
                   todayLogs={todayLogs.filter((l) => l.task_id === t.id)}
                   members={members}
                   busy={busyTask === t.id}
+                  duty={dutyFor(t.id)}
                   onTap={() => tap(t)}
                 />
               ))}
@@ -138,6 +171,8 @@ export function Home() {
             </div>
           )}
         </section>
+
+        <PushCard />
 
         <ChatCard messages={messages} unread={unread} onOpen={() => nav('/chat')} />
 
@@ -195,6 +230,7 @@ export function Home() {
       <UndoToast toast={toast} onDone={clearToast} />
       <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <ProfileSheet open={profileOpen} onClose={() => setProfileOpen(false)} />
+      <BottomNav dogName={dog} />
     </Screen>
   )
 }
