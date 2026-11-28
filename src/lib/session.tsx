@@ -12,16 +12,18 @@ type Ctx = {
   members: Member[]
   createFamily: (p: { familyName: string; dogName: string; name: string; emoji: string }) => Promise<void>
   joinFamily: (p: { code: string; name: string; emoji: string }) => Promise<void>
+  rejoinFamily: (p: { code: string; memberId: string }) => Promise<void>
+  removeMember: (memberId: string) => Promise<void>
   updateProfile: (p: { name: string; emoji: string }) => Promise<void>
   rotateCode: () => Promise<void>
-  updateFamily: (p: Partial<Pick<Family, 'name' | 'dog_name' | 'double_feed_hours'>>) => Promise<void>
+  updateFamily: (p: Partial<Pick<Family, 'name' | 'dog_name' | 'double_feed_hours' | 'dog_info' | 'food_stock_kg' | 'food_daily_g' | 'food_stock_set_at'>>) => Promise<void>
   leaveFamily: () => Promise<void>
   retry: () => void
 }
 
 const SessionContext = createContext<Ctx | null>(null)
 
-async function ensureSignedIn(): Promise<Session> {
+export async function ensureSignedIn(): Promise<Session> {
   const { data } = await supabase.auth.getSession()
   if (data.session) return data.session
   const res = await supabase.auth.signInAnonymously()
@@ -54,7 +56,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!mine) { setFamily(null); setMembers([]); setStatus('noFamily'); return }
 
     const [fam, mem] = await Promise.all([
-      supabase.from('families').select('id,name,dog_name,join_code,double_feed_hours').eq('id', mine.family_id).single(),
+      supabase.from('families').select('*').eq('id', mine.family_id).single(),
       supabase.from('members').select('*').eq('family_id', mine.family_id).order('created_at'),
     ])
     if (fam.error || mem.error) { fail(fam.error ?? mem.error); return }
@@ -105,6 +107,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     async joinFamily({ code, name, emoji }) {
       await ensureSignedIn()
       const { error } = await supabase.rpc('join_family', { p_code: code, p_display_name: name, p_emoji: emoji })
+      if (error) throw error
+      await load()
+    },
+    async rejoinFamily({ code, memberId }) {
+      await ensureSignedIn()
+      const { error } = await supabase.rpc('rejoin_family', { p_code: code, p_member_id: memberId })
+      if (error) throw error
+      await load()
+    },
+    async removeMember(memberId) {
+      const { error } = await supabase.rpc('remove_member', { p_member_id: memberId })
       if (error) throw error
       await load()
     },

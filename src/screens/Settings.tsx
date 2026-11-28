@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { BackButton, Button, ErrorText, Screen, Sheet, TextField } from '../components/ui'
 import { useData } from '../lib/data'
 import { useSession } from '../lib/session'
-import { friendlyError, type Task } from '../lib/supabase'
+import { friendlyError, type Member, type Task } from '../lib/supabase'
+import { WEEKDAYS, weekdaysLabel } from '../lib/time'
 import { InviteSheet } from './InviteSheet'
 
 const TASK_EMOJIS = ['🍖', '🦮', '🎾', '💧', '🛁', '🪮', '💊', '🦴', '🧸', '🚗', '🩺', '✂️', '🐾', '🧹', '🌙', '☀️']
@@ -15,6 +16,9 @@ export function Settings() {
   const [editing, setEditing] = useState<Task | 'new' | null>(null)
   const [inviteOpen, setInviteOpen] = useState(false)
   const [familyOpen, setFamilyOpen] = useState(false)
+  const [removing, setRemoving] = useState<Member | null>(null)
+  const [dutyOpen, setDutyOpen] = useState(false)
+  const { duties, deleteDuty } = useData()
   if (!family || !me) return null
   const archived = allTasks.filter((t) => t.archived)
 
@@ -93,7 +97,9 @@ export function Settings() {
               <li key={m.id} className="flex items-center gap-3 px-4 py-3">
                 <span className="text-2xl">{m.emoji}</span>
                 <span className="text-[17px] font-medium">{m.display_name}</span>
-                {m.id === me.id && <span className="ml-auto text-sm text-muted">Du</span>}
+                {m.id === me.id
+                  ? <span className="ml-auto text-sm text-muted">Du</span>
+                  : <button onClick={() => setRemoving(m)} className="ml-auto rounded-xl px-3 py-2 text-sm font-medium text-muted active:bg-line" aria-label={`${m.display_name} entfernen`}>Entfernen</button>}
               </li>
             ))}
             <li>
@@ -105,6 +111,35 @@ export function Settings() {
           <button onClick={() => setFamilyOpen(true)} className="mt-3 px-1 text-[15px] font-medium text-accent">
             Namen von Familie und Hund ändern
           </button>
+          <p className="mt-2 px-1 text-sm text-muted">Doppelt drin? Wer die App neu installiert, kann beim Beitreten „Ich bin schon dabei“ wählen. Alte Einträge hier einfach entfernen.</p>
+        </section>
+
+        {/* Dienstplan */}
+        <section>
+          <SectionTitle>Wer ist dran?</SectionTitle>
+          <ul className="divide-y divide-line rounded-3xl border border-line bg-card">
+            {duties.map((d) => {
+              const t = allTasks.find((x) => x.id === d.task_id)
+              const m = members.find((x) => x.id === d.member_id)
+              if (!t || !m) return null
+              return (
+                <li key={d.id} className="flex items-center gap-3 py-2 pl-4 pr-2">
+                  <span className="text-2xl">{t.emoji}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[16px] font-medium">{m.emoji} {m.display_name}{d.label ? ` · ${d.label}` : ''}</span>
+                    <span className="block truncate text-sm text-muted">{t.name} · {weekdaysLabel(d.weekdays)}</span>
+                  </span>
+                  <IconBtn label="Löschen" onClick={() => void deleteDuty(d.id)}>✕</IconBtn>
+                </li>
+              )
+            })}
+            <li>
+              <button onClick={() => setDutyOpen(true)} className="flex h-14 w-full items-center gap-3 px-4 font-semibold text-accent">
+                <span className="text-xl">+</span> Dienst eintragen
+              </button>
+            </li>
+          </ul>
+          <p className="mt-2 px-1 text-sm text-muted">Auf der Startseite steht dann bei der Aufgabe „Heute dran: …“.</p>
         </section>
       </div>
 
@@ -113,6 +148,10 @@ export function Settings() {
         onClose={() => setEditing(null)}
       />
       <FamilySheet open={familyOpen} onClose={() => setFamilyOpen(false)} />
+      <RemoveSheet member={removing} onClose={() => setRemoving(null)} />
+      <Sheet open={dutyOpen} onClose={() => setDutyOpen(false)} title="Dienst eintragen">
+        {dutyOpen && <DutyForm onClose={() => setDutyOpen(false)} />}
+      </Sheet>
       <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} />
     </Screen>
   )
@@ -251,5 +290,79 @@ function FamilySheet({ open, onClose }: { open: boolean; onClose: () => void }) 
         <Button type="submit" loading={busy}>Speichern</Button>
       </form>
     </Sheet>
+  )
+}
+
+function RemoveSheet({ member, onClose }: { member: Member | null; onClose: () => void }) {
+  const { removeMember } = useSession()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const close = () => { setError(''); setBusy(false); onClose() }
+  return (
+    <Sheet open={!!member} onClose={close} title="Aus der Familie entfernen?">
+      {member && (
+        <div className="flex flex-col gap-4 pb-2">
+          <p className="text-[17px]"><b>{member.emoji} {member.display_name}</b> sieht danach nichts mehr. Die Einträge bleiben im Verlauf.</p>
+          <ErrorText>{error}</ErrorText>
+          <Button variant="danger" loading={busy} onClick={async () => {
+            setBusy(true)
+            try { await removeMember(member.id); close() } catch (e) { setError(friendlyError(e)); setBusy(false) }
+          }}>Entfernen</Button>
+          <Button variant="secondary" onClick={close}>Abbrechen</Button>
+        </div>
+      )}
+    </Sheet>
+  )
+}
+
+function DutyForm({ onClose }: { onClose: () => void }) {
+  const { members } = useSession()
+  const { tasks, addDuty } = useData()
+  const [taskId, setTaskId] = useState(tasks[0]?.id ?? '')
+  const [memberId, setMemberId] = useState(members[0]?.id ?? '')
+  const [days, setDays] = useState<number[]>([])
+  const [label, setLabel] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const chip = (on: boolean) => `rounded-2xl px-3 py-2.5 text-[15px] font-semibold transition active:scale-95 ${on ? 'bg-accent text-accent-ink' : 'border border-line bg-card'}`
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!taskId || !memberId || days.length === 0) return
+    setBusy(true)
+    try { await addDuty({ task_id: taskId, member_id: memberId, weekdays: [...days].sort(), label: label.trim() || null }); onClose() }
+    catch (err) { setError(friendlyError(err)); setBusy(false) }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5 pb-2">
+      <div>
+        <span className="mb-2 block text-sm font-medium text-muted">Aufgabe</span>
+        <div className="flex flex-wrap gap-2">
+          {tasks.map((t) => <button type="button" key={t.id} onClick={() => setTaskId(t.id)} className={chip(taskId === t.id)}>{t.emoji} {t.name}</button>)}
+        </div>
+      </div>
+      <div>
+        <span className="mb-2 block text-sm font-medium text-muted">Wer?</span>
+        <div className="flex flex-wrap gap-2">
+          {members.map((m) => <button type="button" key={m.id} onClick={() => setMemberId(m.id)} className={chip(memberId === m.id)}>{m.emoji} {m.display_name}</button>)}
+        </div>
+      </div>
+      <div>
+        <span className="mb-2 block text-sm font-medium text-muted">An welchen Tagen?</span>
+        <div className="grid grid-cols-7 gap-1.5">
+          {WEEKDAYS.map((w, i) => {
+            const d = i + 1, on = days.includes(d)
+            return <button type="button" key={w} onClick={() => setDays(on ? days.filter((x) => x !== d) : [...days, d])} className={`h-11 rounded-xl text-[15px] font-semibold ${on ? 'bg-accent text-accent-ink' : 'border border-line bg-card'}`}>{w}</button>
+          })}
+        </div>
+        <div className="mt-2 flex gap-3 text-[14px] font-medium text-accent">
+          <button type="button" onClick={() => setDays([1, 2, 3, 4, 5, 6, 7])}>Jeden Tag</button>
+          <button type="button" onClick={() => setDays([1, 2, 3, 4, 5])}>Mo–Fr</button>
+          <button type="button" onClick={() => setDays([6, 7])}>Wochenende</button>
+        </div>
+      </div>
+      <TextField label="Wann? (freiwillig)" placeholder="z. B. morgens, abends" value={label} maxLength={30} onChange={(e) => setLabel(e.target.value)} />
+      <ErrorText>{error}</ErrorText>
+      <Button type="submit" loading={busy} disabled={!taskId || !memberId || days.length === 0}>Speichern</Button>
+    </form>
   )
 }
