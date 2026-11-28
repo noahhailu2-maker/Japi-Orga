@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { NfcPage } from './screens/Nfc'
 import { isConfigured } from './lib/supabase'
 import { SessionProvider, useSession } from './lib/session'
 import { Welcome } from './screens/Welcome'
@@ -14,6 +15,9 @@ import { Loading, LoadError, SetupMissing } from './screens/Status'
 
 function AppRoutes() {
   const { status, retry, errorDetail } = useSession()
+  const { pathname } = useLocation()
+  // NFC-Sticker funktionieren auch ohne Anmeldung (iPhone öffnet sie in Safari)
+  if (pathname.startsWith('/n/')) return <Routes><Route path="/n/:token/:taskId" element={<NfcPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
   if (status === 'loading') return <Loading />
   if (status === 'error' || status === 'offline') return <LoadError onRetry={retry} offline={status === 'offline'} detail={errorDetail} />
 

@@ -7,6 +7,7 @@ import { friendlyError, type Member, type Task } from '../lib/supabase'
 import { WEEKDAYS, weekdaysLabel } from '../lib/time'
 import { InviteSheet } from './InviteSheet'
 import { PushSettings } from '../components/Push'
+import { NfcStickers } from '../components/NfcStickers'
 
 const TASK_EMOJIS = ['🍖', '🦮', '🎾', '💧', '🛁', '🪮', '💊', '🦴', '🧸', '🚗', '🩺', '✂️', '🐾', '🧹', '🌙', '☀️']
 
@@ -94,6 +95,12 @@ export function Settings() {
         <section>
           <SectionTitle>Mitteilungen</SectionTitle>
           <PushSettings />
+        </section>
+
+        {/* NFC */}
+        <section>
+          <SectionTitle>NFC-Sticker</SectionTitle>
+          <NfcStickers />
         </section>
 
         {/* Familie */}

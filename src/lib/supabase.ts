@@ -11,7 +11,7 @@ export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing'
 
 export type DogInfo = { birthday?: string; breed?: string; chip?: string; vet_name?: string; vet_phone?: string; vet_address?: string; insurance?: string; allergies?: string; notes?: string }
 export type Family = {
-  id: string; name: string; dog_name: string; join_code: string; double_feed_hours: number
+  id: string; name: string; dog_name: string; join_code: string; double_feed_hours: number; nfc_token?: string
   dog_info: DogInfo; food_stock_kg: number | null; food_daily_g: number | null; food_stock_set_at: string | null
 }
 export type DogEvent = { id: string; family_id: string; title: string; emoji: string; due_at: string; repeat_days: number | null; notes: string | null; done_at: string | null; created_by: string | null; created_at: string }
@@ -28,6 +28,7 @@ export function friendlyError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === 'object' && e && 'message' in e ? String((e as { message: unknown }).message) : String(e)
   if (msg.includes('push_denied')) return 'Mitteilungen sind blockiert. Erlaube sie in den Handy-Einstellungen für Japi.'
   if (msg.includes('push_dismissed')) return 'Du hast die Frage weggeklickt. Tippe nochmal und wähle „Erlauben“.'
+  if (msg.includes('invalid_token')) return 'Dieser Sticker ist nicht mehr gültig.'
   if (msg.includes('invalid_code')) return 'Diesen Code gibt es nicht. Bitte nochmal genau prüfen.'
   if (msg.includes('member_not_found')) return 'Diese Person gibt es in der Familie nicht mehr.'
   if (msg.includes('already_member')) return 'Dieses Handy ist schon in einer Familie.'
