@@ -21,8 +21,8 @@ export function PushCard() {
   const hide = () => { setHidden(true); try { localStorage.setItem('japi-push-card', 'hidden') } catch { /* egal */ } }
   return (
     <div className="animate-fade relative rounded-3xl border border-accent/40 bg-accent-soft p-4 pr-10">
-      <p className="font-semibold">🔔 Erinnerungen bekommen</p>
-      <p className="mt-1 text-[15px] leading-snug text-muted">Wenn abends noch nicht gefüttert wurde, ein Termin ansteht oder jemand im Chat schreibt.</p>
+      <p className="font-semibold">🔔 Mitteilungen bekommen</p>
+      <p className="mt-1 text-[15px] leading-snug text-muted">Wenn jemand füttert, abends noch nicht gefüttert wurde, ein Termin ansteht oder jemand im Chat schreibt.</p>
       <div className="mt-3"><ErrorText>{error}</ErrorText></div>
       <Button className="mt-1 h-12" loading={busy} onClick={async () => {
         setBusy(true); setError('')
@@ -36,7 +36,7 @@ export function PushCard() {
 /** Abschnitt in den Einstellungen */
 export function PushSettings() {
   const [state, setState] = usePushState()
-  const [prefs, setPrefs] = useState<PushPrefs>({ chat: true, reminders: true })
+  const [prefs, setPrefs] = useState<PushPrefs>({ chat: true, reminders: true, logs: true })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   useEffect(() => { if (state === 'on') void getPushPrefs().then(setPrefs) }, [state])
@@ -69,6 +69,7 @@ export function PushSettings() {
       )}
       {state === 'on' && (
         <div className="flex flex-col">
+          <Toggle label="Gefüttert, Gassi und mehr" hint="Sobald jemand anderes etwas einträgt" on={prefs.logs} onClick={() => toggle('logs')} />
           <Toggle label="Chat-Nachrichten" hint="Wenn jemand aus der Familie schreibt" on={prefs.chat} onClick={() => toggle('chat')} />
           <Toggle label="Erinnerungen" hint="Futter am Abend, lange kein Gassi, Termine, Futter-Vorrat" on={prefs.reminders} onClick={() => toggle('reminders')} />
           <button disabled={busy} onClick={() => run(async () => { await disablePush(); setState('off') })} className="mt-2 self-start text-[15px] font-medium text-muted">Auf diesem Handy ausschalten</button>

@@ -118,6 +118,7 @@ export function NfcPage() {
           <p className="text-5xl">✓</p>
           <h1 className="mt-2 text-[28px] font-bold">Eingetragen!</h1>
           <p className="mt-1 text-[17px] text-muted">{t.emoji} {t.name}{choice ? ` · ${choice}` : ''} um {clock(new Date())}. Danke, {me.display_name}!</p>
+          {t.kind === 'futter' && t.times_per_day > 0 && <p className="mt-1 text-[17px] font-semibold">{dog} hat heute {todayLogs.length + 1} von {t.times_per_day} Mal gegessen</p>}
         </div>
         <div className="flex w-full flex-col gap-3">
           <Link to="/" className="flex h-14 items-center justify-center rounded-2xl bg-accent text-[17px] font-semibold text-accent-ink">Zur App</Link>

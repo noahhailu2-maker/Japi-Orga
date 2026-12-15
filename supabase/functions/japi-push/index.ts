@@ -1,11 +1,11 @@
-// Japi Orga · Edge Function "bright-endpoint" (im Dashboard angelegt)
-// Wird aufgerufen von: Trigger bei neuer Chat-Nachricht ({ message_id }) und pg_cron alle 15 Min. ({ cron: true }).
+// Japi Orga · Edge Function "japi-push" (ohne JWT-Prüfung)
+// Wird aufgerufen von: Trigger bei neuer Chat-Nachricht ({ message_id }), neuem Eintrag ({ log_id }) und pg_cron alle 15 Min. ({ cron: true }).
 // Liest alles selbst aus der Datenbank, der Aufruf selbst bestimmt keine Inhalte.
-// Benötigtes Secret: VAPID_PRIVATE_KEY (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY stellt Supabase automatisch bereit).
+// Benötigtes Secret: JAPI_VAPID_PRIVATE_KEY (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY stellt Supabase automatisch bereit).
 import webpush from 'npm:web-push@3.6.7'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
-const VAPID_PUBLIC_KEY = 'BGrGryHsqYGls90sgsVbgGgvcqFPmt3pMVDsp55bxe2ciObMT3EQk9bsO2bZRM2qvizVBHSU4YQMofbsEhhtcso'
+const VAPID_PUBLIC_KEY = 'BDsApB7XySxQnK-mt69RHAWdbwIisG42_9T2DzeYpCelAH6l3KFxXR8S9-9jPQlnK23UhtpPypSdSWF5wA_19NY'
 const TZ = 'Europe/Berlin'
 
 // ---------------------------------------------------------------- Typen
@@ -100,7 +100,7 @@ export function computeReminders(
 }
 
 // ---------------------------------------------------------------- Versand
-type Sub = { id: string; family_id: string; member_id: string; endpoint: string; p256dh: string; auth: string; chat: boolean; reminders: boolean }
+type Sub = { id: string; family_id: string; member_id: string; endpoint: string; p256dh: string; auth: string; chat: boolean; reminders: boolean; logs: boolean }
 
 // deno-lint-ignore no-explicit-any
 async function send(db: any, subs: Sub[], payload: { title: string; body: string; url: string; tag: string }) {
@@ -138,6 +138,37 @@ async function handleMessage(db: any, messageId: string) {
   return send(db, to, { title: who ? `${who.emoji} ${who.display_name}` : 'Familien-Chat', body, url: '/chat', tag: 'chat' })
 }
 
+export function logMessage(x: {
+  log: { id: string; done_at: string; choice: string | null; note: string | null }; count: number
+  task: Pick<Task, 'kind' | 'name' | 'emoji' | 'times_per_day'>; dog: string; who: string
+}) {
+  const of = x.task.times_per_day > 0 ? `${x.count} von ${x.task.times_per_day} Mal` : `${x.count} Mal`
+  return {
+    title: x.task.kind === 'futter' ? `${x.task.emoji} ${x.dog} hat ${of} gegessen` : `${x.task.emoji} ${x.task.name}: heute ${of}`,
+    body: [x.log.choice, `${clock(x.log.done_at)} Uhr`, `von ${x.who}`, x.log.note].filter(Boolean).join(' · '),
+    url: `/?eintrag=${x.log.id}`, tag: `log:${x.log.id}`,
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function handleLog(db: any, logId: string) {
+  const { data: log } = await db.from('logs').select('*').eq('id', logId).maybeSingle()
+  if (!log || Date.now() - new Date(log.done_at).getTime() > 10 * 60e3 || !(await claim(db, `log:${log.id}`))) return 0
+  const since = new Date(new Date(log.done_at).getTime() - 26 * 3600e3).toISOString()
+  const [{ data: task }, { data: fam }, { data: who }, { data: recent }, { data: subs }] = await Promise.all([
+    db.from('tasks').select('kind, name, emoji, times_per_day').eq('id', log.task_id).single(),
+    db.from('families').select('dog_name').eq('id', log.family_id).single(),
+    db.from('members').select('display_name').eq('id', log.member_id).maybeSingle(),
+    db.from('logs').select('done_at').eq('task_id', log.task_id).gte('done_at', since).lte('done_at', log.done_at),
+    db.from('push_subscriptions').select('*').eq('family_id', log.family_id).eq('logs', true),
+  ])
+  if (!task || !fam) return 0
+  const today = local(new Date(log.done_at)).date
+  const count = (recent ?? []).filter((l: { done_at: string }) => local(new Date(l.done_at)).date === today).length
+  const to = (subs ?? []).filter((s: Sub) => s.member_id !== log.member_id)
+  return send(db, to, logMessage({ log, count, task, dog: fam.dog_name, who: who?.display_name ?? 'jemandem' }))
+}
+
 // deno-lint-ignore no-explicit-any
 async function handleCron(db: any) {
   const now = new Date()
@@ -170,13 +201,13 @@ async function handleCron(db: any) {
 }
 
 if (import.meta.main) {
-  webpush.setVapidDetails('https://japi-orga.vercel.app', VAPID_PUBLIC_KEY, Deno.env.get('VAPID_PRIVATE_KEY') ?? '')
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  webpush.setVapidDetails('https://japi-orga.vercel.app', VAPID_PUBLIC_KEY, Deno.env.get('JAPI_VAPID_PRIVATE_KEY') ?? '')
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false }, db: { schema: 'japi' } })
   Deno.serve(async (req) => {
     if (req.method !== 'POST') return new Response('ok')
     try {
       const body = await req.json().catch(() => ({}))
-      const sent = typeof body.message_id === 'string' ? await handleMessage(db, body.message_id) : body.cron ? await handleCron(db) : 0
+      const sent = typeof body.message_id === 'string' ? await handleMessage(db, body.message_id) : typeof body.log_id === 'string' ? await handleLog(db, body.log_id) : body.cron ? await handleCron(db) : 0
       return Response.json({ sent })
     } catch (e) {
       console.error(e)

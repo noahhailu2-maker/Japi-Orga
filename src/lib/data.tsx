@@ -72,7 +72,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (ph.data) {
       const list = ph.data as Photo[]
       const signed = list.length
-        ? (await supabase.storage.from('photos').createSignedUrls(list.map((p) => p.path), 60 * 60 * 6)).data ?? []
+        ? (await supabase.storage.from('japi-photos').createSignedUrls(list.map((p) => p.path), 60 * 60 * 6)).data ?? []
         : []
       setPhotos(list.map((p) => ({ ...p, url: signed.find((x) => x.path === p.path)?.signedUrl ?? undefined })))
     }
@@ -91,13 +91,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const soon = () => { clearTimeout(timer); timer = setTimeout(() => void refresh(), 150) }
     const ch = supabase
       .channel(`data:${familyId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'logs', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'events', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'weights', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'duties', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'photos', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'logs', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'tasks', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'messages', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'events', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'weights', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'duties', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'photos', filter: `family_id=eq.${familyId}` }, soon)
       .subscribe()
     const onVis = () => { if (document.visibilityState === 'visible') void refresh() }
     document.addEventListener('visibilitychange', onVis)
@@ -211,15 +211,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!familyId) return
       const blob = await shrinkImage(file)
       const path = `${familyId}/${crypto.randomUUID()}.jpg`
-      const up = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg' })
+      const up = await supabase.storage.from('japi-photos').upload(path, blob, { contentType: 'image/jpeg' })
       if (up.error) throw up.error
       const { error } = await supabase.from('photos').insert({ path, caption: caption?.trim() || null })
-      if (error) { await supabase.storage.from('photos').remove([path]); throw error }
+      if (error) { await supabase.storage.from('japi-photos').remove([path]); throw error }
       await refresh()
     },
     async deletePhoto(p) {
       setPhotos((xs) => xs.filter((x) => x.id !== p.id))
-      await supabase.storage.from('photos').remove([p.path])
+      await supabase.storage.from('japi-photos').remove([p.path])
       const { error } = await supabase.from('photos').delete().eq('id', p.id)
       if (error) { void refresh(); throw error }
     },

@@ -72,11 +72,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!family) return
     const ch = supabase
       .channel(`members:${family.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'members', filter: `family_id=eq.${family.id}` }, () => {
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'members', filter: `family_id=eq.${family.id}` }, () => {
         void supabase.from('members').select('*').eq('family_id', family.id).order('created_at')
           .then(({ data }) => { if (data) setMembers(data) })
       })
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'families', filter: `id=eq.${family.id}` }, (p) => {
+      .on('postgres_changes', { event: 'UPDATE', schema: 'japi', table: 'families', filter: `id=eq.${family.id}` }, (p) => {
         setFamily((f) => (f ? { ...f, ...(p.new as Partial<Family>) } : f))
       })
       .subscribe()
