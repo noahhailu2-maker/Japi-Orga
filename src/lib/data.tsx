@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase, type Log, type Message, type Task } from './supabase'
+import { notifyFamily } from './push'
 import { useSession } from './session'
 import { addDays, startOfDay } from './time'
 
@@ -10,7 +11,7 @@ type Ctx = {
   tasks: Task[]          // aktive, sortiert
   allTasks: Task[]       // inkl. archivierter (für Verlauf)
   logs: Log[]            // letzte 7 Tage, neueste zuerst
-  logTask: (taskId: string, extra?: { choice?: string | null; note?: string | null }) => Promise<Log>
+  logTask: (taskId: string, extra?: { choice?: string | null; note?: string | null }, source?: 'app' | 'nfc') => Promise<Log>
   updateLog: (logId: string, patch: { choice?: string | null; note?: string | null }) => Promise<void>
   removeLog: (logId: string) => Promise<void>
   addTask: (t: Pick<Task, 'name' | 'emoji' | 'times_per_day' | 'options'>) => Promise<void>
@@ -60,9 +61,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const soon = () => { clearTimeout(timer); timer = setTimeout(() => void refresh(), 150) }
     const ch = supabase
       .channel(`data:${familyId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'logs', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'tasks', filter: `family_id=eq.${familyId}` }, soon)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'logs', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'tasks', filter: `family_id=eq.${familyId}` }, soon)
+      .on('postgres_changes', { event: '*', schema: 'japi', table: 'messages', filter: `family_id=eq.${familyId}` }, soon)
       .subscribe()
     const onVis = () => { if (document.visibilityState === 'visible') void refresh() }
     document.addEventListener('visibilitychange', onVis)
@@ -80,11 +81,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     allTasks,
     tasks: allTasks.filter((t) => !t.archived),
     logs,
-    async logTask(taskId, extra) {
-      const { data, error } = await supabase.rpc('log_task', { p_task_id: taskId, p_choice: extra?.choice ?? null, p_note: extra?.note ?? null })
+    async logTask(taskId, extra, source = 'app') {
+      const { data, error } = await supabase.rpc('log_task', { p_task_id: taskId, p_source: source, p_choice: extra?.choice ?? null, p_note: extra?.note ?? null })
       if (error) throw error
       const log = data as Log
       setLogs((ls) => (ls.some((l) => l.id === log.id) ? ls : [log, ...ls]))
+      void notifyFamily(log.id)
       return log
     },
     async updateLog(logId, patch) {

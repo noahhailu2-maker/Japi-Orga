@@ -3,34 +3,23 @@
 Die Familien-App für Japi: Wer hat schon gefüttert, wer war Gassi? Live auf allen Handys der Familie.
 PWA (React + Vite + TypeScript + Tailwind), Hosting auf Vercel, Daten in Supabase. Kosten: 0 €.
 
-> **Komplett getrennt von Nexus.** Eigenes GitHub-Repo, eigenes Supabase-Projekt, eigenes Vercel-Projekt.
+> **Komplett getrennt von Nexus.** Eigenes GitHub-Repo, eigenes Vercel-Projekt, eigener Datenbank-Bereich (`japi`).
 > Hier stehen nie Werte aus Nexus drin, und Nexus wird nirgends angefasst.
 
 ## Einrichtung (einmalig, ca. 15 Minuten)
 
-### 1. Supabase-Projekt anlegen
-1. Auf [supabase.com/dashboard](https://supabase.com/dashboard) oben links auf den Organisations-Namen klicken
-   → **New organization** → Name `Japi`, Plan **Free**.
-   *Warum eine eigene Organisation?* So taucht Japi nicht zwischen den Nexus-Projekten auf, und falls die
-   Nexus-Organisation einen bezahlten Plan hat, kostet ein Projekt dort extra. In der Free-Organisation kostet es nichts.
-2. In der neuen Organisation **New project** → Name `japi-orga`, Region **Frankfurt (eu-central-1)**,
-   ein Datenbank-Passwort erzeugen lassen (brauchst du nicht weiter).
-3. **Authentication → Sign In / Providers** → **Allow anonymous sign-ins** einschalten → Speichern.
-4. **SQL Editor** → **New query** → den ganzen Inhalt von
-   [`supabase/migrations/0001_family.sql`](supabase/migrations/0001_family.sql) einfügen → **Run**.
-   Es sollte „Success" erscheinen. Danach genauso `0002_grants.sql`, `0003_checklist.sql` und `0004_notes_chat.sql`
-   (immer der Reihe nach, jede Datei nur einmal).
-5. **Project Settings → API** (bzw. **Data API / API Keys**): die **Project URL** und den
-   **anon / publishable key** kopieren. Den *service_role / secret key* niemals verwenden.
+### 1. Supabase
+Japi liegt im Schema `japi` eines bestehenden Supabase-Projekts, getrennt von der anderen App (Schema `public`).
+1. **Vorher prüfen:** Die anonyme Anmeldung gilt für das ganze Projekt. Anonyme Nutzer haben die Rolle `authenticated`.
+   Regeln der anderen App wie `to authenticated using (true)` wären damit für jeden offen. Erst absichern, dann einschalten.
+2. `supabase/japi_schema.sql` einmal im SQL Editor ausführen.
+3. **Data API → Exposed schemas**: `japi` ergänzen (die vorhandenen stehen lassen).
+4. **Authentication → Sign In / Providers → Allow anonymous sign-ins** einschalten.
 
-### 2. Vercel-Projekt anlegen
-1. Auf [vercel.com/new](https://vercel.com/new) das Repo **japi-orga** importieren
-   (Framework wird automatisch als *Vite* erkannt).
-2. Unter **Environment Variables** eintragen (Werte aus Schritt 1.5, nur aus dem Japi-Projekt):
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-3. **Deploy**. Die App läuft dann unter `https://japi-orga.vercel.app` (oder ähnlich).
-   Bitte **keine** Domain von Nexus verbinden.
+Die alten Dateien in `supabase/alt/` waren für ein eigenes Projekt und werden nicht mehr gebraucht.
+
+### 2. Vercel
+Environment Variables: siehe `.env.example`. Schlüssel für Push erzeugen: `npx web-push generate-vapid-keys`.
 
 ### 3. Familie einrichten
 1. Auf deinem Handy die Vercel-Adresse öffnen.
@@ -53,11 +42,11 @@ npm run dev
 | --- | --- |
 | `src/lib/session.tsx` | Anonyme Anmeldung, Familie gründen/beitreten, Live-Mitgliederliste |
 | `src/screens/` | Willkommen, Gründen, Beitreten (Code oder QR-Link `/j/CODE`), Startseite, Einladen, Profil |
-| `supabase/migrations/` | Datenbank-Schema mit Row Level Security: jede Familie sieht nur sich selbst |
+| `supabase/japi_schema.sql` | Datenbank-Schema mit Row Level Security: jede Familie sieht nur sich selbst |
 
 ## Fahrplan
 1. ✅ Grundgerüst + Familien-Login
 2. ✅ Live-Checkliste + Verlauf (Futter, Gassi, Spielen, eigene Aufgaben, Doppelt-Füttern-Warnung, 10 s Rückgängig)
-3. NFC-Sticker (Kühlschrank = Futter, Flur = Gassi) mit Gedrückt-halten-Bestätigung
-4. Push-Erinnerungen (pg_cron + Edge Function, Web Push)
+3. ✅ NFC-Sticker (Link unter Einstellungen), Push an die Familie bei jedem Eintrag
+4. Erinnerungen, wenn noch nicht gefüttert wurde
 5. Extras

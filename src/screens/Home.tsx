@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, Screen, Sheet, Spinner } from '../components/ui'
 import { InstallHint } from '../components/InstallHint'
@@ -35,6 +35,14 @@ export function Home() {
   const [busyTask, setBusyTask] = useState<string | null>(null)
   const [choosing, setChoosing] = useState<Task | null>(null)
   const [editLog, setEditLog] = useState<Log | null>(null)
+  // Tipp auf eine Benachrichtigung: passenden Eintrag öffnen
+  const wanted = params.get('eintrag')
+  useEffect(() => {
+    if (!wanted || !loaded) return
+    const l = logs.find((x) => x.id === wanted)
+    if (l) setEditLog(l)
+    setParams({}, { replace: true })
+  }, [wanted, loaded, logs, setParams])
   const clearToast = useCallback(() => setToast(null), [])
 
   const todayStart = startOfDay().getTime()

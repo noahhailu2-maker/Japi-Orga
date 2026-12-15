@@ -6,6 +6,7 @@ const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const isConfigured = Boolean(url && key)
 
 export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing', {
+  db: { schema: 'japi' }, // eigener Bereich im gemeinsamen Supabase-Projekt
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'japi-auth' },
 })
 

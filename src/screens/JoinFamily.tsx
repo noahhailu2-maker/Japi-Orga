@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { BackButton, Button, Screen } from '../components/ui'
 import { useSession } from '../lib/session'
 import { formatCode } from '../lib/platform'
 import { ProfileForm } from './ProfileForm'
+import { LinkDevice } from './LinkDevice'
 import { Header } from './CreateFamily'
 
 const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6)
@@ -11,8 +12,10 @@ const clean = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 
 export function JoinFamily() {
   const nav = useNavigate()
   const params = useParams()
+  const [query] = useSearchParams()
+  const [isNew, setIsNew] = useState(false)
   const { joinFamily } = useSession()
-  const fromLink = clean(params.code ?? '')
+  const fromLink = clean(params.code ?? query.get('code') ?? '')
   const [code, setCode] = useState(fromLink)
   const [step, setStep] = useState<1 | 2>(fromLink.length === 6 ? 2 : 1)
 
@@ -24,7 +27,7 @@ export function JoinFamily() {
   return (
     <Screen>
       <div className="flex h-12 items-center">
-        <BackButton onClick={() => (step === 2 ? setStep(1) : nav('/'))} />
+        <BackButton onClick={() => (isNew ? setIsNew(false) : step === 2 ? setStep(1) : nav('/'))} />
         <span className="ml-auto text-sm text-muted">Schritt {step} von 2</span>
       </div>
 
@@ -51,9 +54,11 @@ export function JoinFamily() {
             <Button type="submit" disabled={code.length !== 6}>Weiter</Button>
           </div>
         </form>
+      ) : !isNew ? (
+        <LinkDevice code={code} onNew={() => setIsNew(true)} onWrongCode={() => setStep(1)} />
       ) : (
         <div className="flex flex-1 flex-col gap-6">
-          <Header title="Und wer bist du?" text={`Code ${formatCode(code)} · Wähle deinen Namen und ein Zeichen.`} />
+          <Header title="Schön, dass du da bist" text={`Code ${formatCode(code)} · Wähle deinen Namen und ein Zeichen.`} />
           <ProfileForm
             submitLabel="Beitreten"
             onSubmit={async ({ name, emoji }) => {

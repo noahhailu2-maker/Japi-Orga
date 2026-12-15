@@ -4,6 +4,8 @@ import { BackButton, Button, ErrorText, Screen, Sheet, TextField } from '../comp
 import { useData } from '../lib/data'
 import { useSession } from '../lib/session'
 import { friendlyError, type Task } from '../lib/supabase'
+import { NfcLinks } from '../components/NfcLinks'
+import { PushSettings } from '../components/PushSettings'
 import { InviteSheet } from './InviteSheet'
 
 const TASK_EMOJIS = ['🍖', '🦮', '🎾', '💧', '🛁', '🪮', '💊', '🦴', '🧸', '🚗', '🩺', '✂️', '🐾', '🧹', '🌙', '☀️']
@@ -83,6 +85,16 @@ export function Settings() {
               <Stepper value={hours} onChange={setHours} step={0.5} min={0} max={12} format={(h) => (h === 0 ? 'Aus' : fmtHours(h))} />
             </div>
           </div>
+        </section>
+
+        <section>
+          <SectionTitle>Benachrichtigungen</SectionTitle>
+          <PushSettings />
+        </section>
+
+        <section>
+          <SectionTitle>NFC-Sticker</SectionTitle>
+          <NfcLinks />
         </section>
 
         {/* Familie */}
